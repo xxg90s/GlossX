@@ -235,6 +235,19 @@ public struct ReviewCard: Equatable, Identifiable {
         definitions.first ?? chinese
     }
 
+    /// Chinese shown beside a practice prompt. A Mac text selection keeps its own
+    /// translation here; `chinese` remains the surrounding paragraph.
+    public var practiceChinese: String {
+        switch kind {
+        case .phrase, .excerpt:
+            let gloss = definitionText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !gloss.isEmpty { return gloss }
+            return chinese
+        case .word, .sentence:
+            return chinese
+        }
+    }
+
     public static func stub(id: String, isNew: Bool) -> ReviewCard {
         ReviewCard(
             id: id,

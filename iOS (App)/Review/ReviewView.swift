@@ -80,7 +80,7 @@ private struct ReviewCardView: View {
     private var answered: Bool { result != nil }
 
     private var prompt: ClozePrompt {
-        Cloze.make(english: card.english, chinese: card.chinese, target: card.target, lemma: card.lemma)
+        Cloze.make(english: card.english, chinese: card.practiceChinese, target: card.target, lemma: card.lemma)
     }
 
     var body: some View {
@@ -305,12 +305,19 @@ private struct ReviewCardView: View {
 
     @ViewBuilder
     private var definitionLine: some View {
-        if !card.pos.isEmpty || !card.definitionText.isEmpty {
+        if !definitionRepeatsPracticeChinese && (!card.pos.isEmpty || !card.definitionText.isEmpty) {
             Text([card.pos, card.definitionText].filter { !$0.isEmpty }.joined(separator: "  "))
                 .font(.title3)
                 .foregroundColor(GlossXPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Phrase selections already show their translation in the Chinese card.
+    private var definitionRepeatsPracticeChinese: Bool {
+        guard card.kind == .phrase || card.kind == .excerpt else { return false }
+        let gloss = card.definitionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !gloss.isEmpty && gloss == card.practiceChinese.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var speakButton: some View {
