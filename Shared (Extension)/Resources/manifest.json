@@ -19,6 +19,7 @@
             "browser-shim.js",
             "opencc-t2cn.js",
             "text-normalize.js",
+            "snippet-utils.js",
             "icloud-sync.js",
             "background.js"
         ],

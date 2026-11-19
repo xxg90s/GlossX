@@ -105,6 +105,44 @@ for (const file of ["snippet-utils.js", "snippet-storage.js"]) {
     assert.equal(hungSave.ok, true, "hung snippet translation must not block saving to the library");
     assert.equal(hungSave.item.text, "kick the bucket");
 
+    const withMeanings = await S.saveItem({
+        text: "take account",
+        translation: "考虑",
+        otherMeanings: ["账户", "叙述"],
+        skipLookup: true,
+        context: {
+            fullEnglish: "Please take account of the cost.",
+            fullChinese: "请把费用考虑进去。",
+            pageUrl: "https://example.com/d",
+            hostname: "example.com"
+        }
+    });
+    assert.equal(withMeanings.ok, true);
+    assert.equal(withMeanings.item.translation, "考虑");
+    assert.deepEqual([...withMeanings.item.otherMeanings], ["账户", "叙述"]);
+    assert.ok(withMeanings.item.updatedAt > 0);
+
+    const kept = await S.updateOtherMeanings(withMeanings.item.id, ["账单"]);
+    assert.deepEqual([...kept.item.otherMeanings], ["账户", "叙述"]);
+
+    const bare = await S.saveItem({
+        text: "run books",
+        translation: "经营",
+        skipLookup: true,
+        context: {
+            fullEnglish: "She will run books for the shop.",
+            fullChinese: "她会为这家店管账。",
+            pageUrl: "https://example.com/e",
+            hostname: "example.com"
+        }
+    });
+    const filled = await S.updateOtherMeanings(bare.item.id, ["经营", "跑步", "书籍"]);
+    assert.deepEqual([...filled.item.otherMeanings], ["跑步", "书籍"]);
+    assert.ok(filled.item.updatedAt > 0);
+
+    const missing = await S.updateOtherMeanings("missing-id", ["账户"]);
+    assert.equal(missing.ok, false);
+
     console.log("snippet-storage tests passed");
 })().catch((err) => {
     console.error(err);

@@ -47,7 +47,8 @@ public enum LibraryMapper {
             extraEnglish: extraEnglish,
             extraChinese: extraChinese,
             contextEnglish: JSONValue.string(context["english"]),
-            contextChinese: JSONValue.string(context["chinese"])
+            contextChinese: JSONValue.string(context["chinese"]),
+            otherMeanings: JSONValue.stringArray(json["otherMeanings"])
         )
     }
 
@@ -90,7 +91,8 @@ public enum LibraryMapper {
             addedAt: JSONValue.double(json["addedAt"]),
             repetitions: JSONValue.int(json["repetitions"]),
             nextReviewAt: JSONValue.double(json["nextReviewAt"]),
-            sourceURL: JSONValue.string(context["pageUrl"])
+            sourceURL: JSONValue.string(context["pageUrl"]),
+            otherMeanings: JSONValue.stringArray(json["otherMeanings"])
         )
     }
 

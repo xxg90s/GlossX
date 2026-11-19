@@ -106,7 +106,8 @@ public enum ReviewQueue {
             english: item.english,
             chinese: item.chinese,
             hostname: item.hostname,
-            repetitions: item.repetitions
+            repetitions: item.repetitions,
+            otherMeanings: item.otherMeanings
         )
     }
 

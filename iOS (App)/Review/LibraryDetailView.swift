@@ -45,6 +45,9 @@ struct LibraryDetailView: View {
                 } else if !liveItem.definitionText.isEmpty {
                     detailBlock(title: "释义", text: [liveItem.pos, liveItem.definitionText].filter { !$0.isEmpty }.joined(separator: "  "))
                 }
+                if !liveItem.otherMeanings.isEmpty {
+                    detailBlock(title: "其他释义", text: liveItem.otherMeanings.joined(separator: "、"))
+                }
                 if !liveItem.contextEnglish.isEmpty {
                     detailBlock(title: "原句", text: liveItem.contextEnglish)
                     if !liveItem.contextChinese.isEmpty {

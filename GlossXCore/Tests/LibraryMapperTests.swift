@@ -58,4 +58,18 @@ final class LibraryMapperTests: XCTestCase {
         XCTAssertEqual(item.kind, .excerpt)
         XCTAssertEqual(item.definitions, ["审议了每项提案"])
     }
+
+    func testOtherMeaningsStayOutOfTheQuizAnswer() {
+        let item = LibraryMapper.snippetItem(id: "s1", json: [
+            "type": "phrase",
+            "text": "account",
+            "translation": "考虑",
+            "otherMeanings": ["账户", "叙述"],
+            "context": ["fullEnglish": paragraphEnglish, "fullChinese": paragraphChinese]
+        ])
+
+        XCTAssertEqual(item.definitions, ["考虑"])
+        XCTAssertEqual(item.definitionText, "考虑")
+        XCTAssertEqual(item.otherMeanings, ["账户", "叙述"])
+    }
 }

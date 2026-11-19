@@ -38,6 +38,26 @@ final class SnapshotMergeTests: XCTestCase {
         XCTAssertEqual(merged.payload.settings["pronunciation"] as? String, "uk")
     }
 
+    func testNewerSnippetContentKeepsOtherMeanings() {
+        var older = snippetJSON("p1", text: "account", repetitions: 1, reviewedAt: 100, nextReviewAt: 200)
+        older["translation"] = "考虑"
+        older["addedAt"] = 50
+        var newer = snippetJSON("p1", text: "account", repetitions: 1, reviewedAt: 100, nextReviewAt: 200)
+        newer["translation"] = "考虑"
+        newer["otherMeanings"] = ["账户", "叙述"]
+        newer["updatedAt"] = 800
+        newer["addedAt"] = 50
+
+        let merged = SnapshotMerge.merge(
+            cloud: snapshot(vocab: [:], snippets: ["p1": older], settings: [:], updatedAt: 100),
+            local: snapshot(vocab: [:], snippets: ["p1": newer], settings: [:], updatedAt: 90),
+            now: 900
+        )
+
+        XCTAssertEqual(merged.payload.snippetItems["p1"]?["otherMeanings"] as? [String], ["账户", "叙述"])
+        XCTAssertEqual(int(merged.payload.snippetItems["p1"], "repetitions"), 1)
+    }
+
     func testPrefersCloudReviewWhenItIsNewer() {
         let cloud = snapshot(
             vocab: [

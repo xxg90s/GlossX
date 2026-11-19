@@ -75,6 +75,57 @@
         return translated === fullZh;
     }
 
+    function needsOtherMeanings(text) {
+        const count = countWords(text);
+        return count > 0 && count < 6;
+    }
+
+    function splitGlossPieces(values) {
+        const list = Array.isArray(values) ? values : [values];
+        return list.flatMap((item) => String(item || "").split(/[;；、]+/));
+    }
+
+    function filterOtherMeanings(raw, pageTranslation, fullChinese) {
+        const pieces = splitGlossPieces(raw);
+        const TN = global.GlossX?.TextNormalize;
+        const normalized = TN?.normalizeDefinitionsFromAi
+            ? TN.normalizeDefinitionsFromAi(pieces)
+            : pieces
+                .map((item) => normalizeText(item))
+                .filter((item) => /[\u4e00-\u9fff]/.test(item) && !/[A-Za-z]/.test(item));
+        const excluded = new Set(
+            splitGlossPieces([pageTranslation])
+                .map((item) => compactChinese(item))
+                .filter(Boolean)
+        );
+        const full = compactChinese(fullChinese);
+        if (full) excluded.add(full);
+        const kept = [];
+        normalized.forEach((item) => {
+            if (kept.length >= 4) return;
+            if (/[A-Za-z]/.test(item)) return;
+            const compact = compactChinese(item);
+            const chars = (compact.match(/[\u4e00-\u9fff]/g) || []).length;
+            if (chars < 2 || chars > 12) return;
+            if (excluded.has(compact) || kept.includes(compact)) return;
+            kept.push(compact);
+        });
+        return kept;
+    }
+
+    function buildOtherMeaningsPrompt(text, pageTranslation) {
+        return [
+            "You are an English teacher for Chinese learners in Mainland China.",
+            `English: ${text}`,
+            `Meaning already shown for this context: ${pageTranslation}`,
+            "Give 2-4 OTHER common meanings of this English word or short phrase.",
+            "Each meaning is a short Simplified Chinese gloss of 2-12 Chinese characters.",
+            "Do not repeat the meaning already shown.",
+            "Do not include English, example sentences, or explanations.",
+            'Return ONLY JSON: {"meanings":["简体中文释义1","简体中文释义2"]}'
+        ].join("\n");
+    }
+
     global.GlossX = global.GlossX || {};
     global.GlossX.SnippetUtils = {
         normalizeText,
@@ -87,6 +138,9 @@
         resolveTranslationFromContext,
         clipSelectionText,
         isFullSentenceEcho,
+        needsOtherMeanings,
+        filterOtherMeanings,
+        buildOtherMeaningsPrompt,
         PHRASE_MAX_WORDS
     };
 })(typeof globalThis !== "undefined" ? globalThis : window);

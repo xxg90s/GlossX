@@ -190,6 +190,27 @@
         }
     }
 
+    async function handleUpdateOtherMeanings(snippetId, meanings) {
+        try {
+            let result = null;
+            if (global.GlossX?.SnippetStorage?.updateOtherMeanings) {
+                result = await global.GlossX.SnippetStorage.updateOtherMeanings(snippetId, meanings);
+            } else {
+                result = await browser.runtime.sendMessage({
+                    type: "updateSnippetOtherMeanings",
+                    payload: { id: snippetId, otherMeanings: meanings }
+                });
+            }
+            if (result?.ok && result.item?.id) {
+                snippetItems[result.item.id] = result.item;
+            }
+            return result;
+        } catch (error) {
+            console.warn("[GlossX] Other meanings update failed:", error);
+            return { ok: false, error: error?.message || "更新失败" };
+        }
+    }
+
     function rawSelectionText(selection, element) {
         const range = typeof selection.getRangeAt === "function" ? selection.getRangeAt(0) : null;
         if (
@@ -265,6 +286,7 @@
             saved,
             snippetId: saved ? snippetId : "",
             translation: savedItem?.translation || "",
+            otherMeanings: Array.isArray(savedItem?.otherMeanings) ? savedItem.otherMeanings : [],
             pronunciation: settings?.pronunciation || "us"
         });
 
@@ -288,7 +310,8 @@
                 global.GlossX?.SnippetSavePanel?.init({
                     onSave: handleSave,
                     onRemove: handleRemove,
-                    onUpdateTranslation: handleUpdateTranslation
+                    onUpdateTranslation: handleUpdateTranslation,
+                    onUpdateOtherMeanings: handleUpdateOtherMeanings
                 });
             }
         },

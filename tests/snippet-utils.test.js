@@ -134,4 +134,23 @@ assert.equal(
 );
 assert.equal(U.isFullSentenceEcho("take into account", "考虑", echoContext), false);
 
+assert.equal(U.needsOtherMeanings("one two three four five"), true);
+assert.equal(U.needsOtherMeanings("I like this book"), true);
+assert.equal(U.needsOtherMeanings("one two three four five six"), false);
+assert.equal(
+    U.needsOtherMeanings("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"),
+    false
+);
+
+const filtered = U.filterOtherMeanings(
+    ["考虑", "账户", "account", "叙述", "解释", "报道", "政府昨天宣布了新政策。", "账单"],
+    "考虑",
+    "政府昨天宣布了新政策。"
+);
+assert.deepEqual([...filtered], ["账户", "叙述", "解释", "报道"]);
+assert.deepEqual(
+    [...U.filterOtherMeanings(["账单"], "考虑", "政府昨天宣布了新政策。")],
+    ["账单"]
+);
+
 console.log("snippet-utils tests passed");

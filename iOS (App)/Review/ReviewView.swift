@@ -113,6 +113,9 @@ private struct ReviewCardView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     tags
                     spellCue
+                    if showsOtherMeanings {
+                        otherMeaningsLine
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -177,6 +180,9 @@ private struct ReviewCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(GlossXPalette.card)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            if showsOtherMeanings && card.mode != .spell {
+                otherMeaningsLine
             }
             if !card.hostname.isEmpty && (session.showsAnswer || answered) {
                 Text(card.hostname)
@@ -311,6 +317,19 @@ private struct ReviewCardView: View {
                 .foregroundColor(GlossXPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private var showsOtherMeanings: Bool {
+        guard !card.otherMeanings.isEmpty else { return false }
+        if card.mode == .spell { return answered }
+        return session.showsAnswer
+    }
+
+    private var otherMeaningsLine: some View {
+        Text("其他释义  " + card.otherMeanings.joined(separator: "、"))
+            .font(.subheadline)
+            .foregroundColor(GlossXPalette.muted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     /// Phrase selections already show their translation in the Chinese card.

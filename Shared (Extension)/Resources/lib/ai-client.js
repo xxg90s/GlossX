@@ -333,6 +333,45 @@
         return runUserRequest(() => translateSnippetBody(payload));
     }
 
+    async function lookupOtherMeanings(payload) {
+        return runUserRequest(() => lookupOtherMeaningsBody(payload));
+    }
+
+    async function lookupOtherMeaningsBody(payload) {
+        const text = String(payload?.text || "").trim();
+        const translation = String(payload?.translation || "").trim();
+        const fullChinese = String(payload?.context?.fullChinese || "");
+        const utils = global.GlossX?.SnippetUtils;
+        if (!utils?.needsOtherMeanings?.(text)) {
+            return { ok: true, otherMeanings: [] };
+        }
+        if (!translation) return { ok: false, error: "snippet_no_page_gloss" };
+
+        const { settings, apiKey } = await getSettingsAndKey();
+        if (!apiKey) return { ok: false, error: "vocab_no_api_key" };
+
+        try {
+            const content = await callAi({
+                settings,
+                apiKey,
+                prompt: utils.buildOtherMeaningsPrompt(text, translation),
+                maxTokens: 160,
+                timeoutMs: SNIPPET_AI_TIMEOUT_MS,
+                priority: "user"
+            });
+            const parsed = parseAiJson(content);
+            const raw = Array.isArray(parsed?.meanings)
+                ? parsed.meanings
+                : coerceAiDefinitionList(parsed);
+            const otherMeanings = utils.filterOtherMeanings(raw, translation, fullChinese);
+            if (!otherMeanings.length) return { ok: false, error: "snippet_other_meanings_empty" };
+            return { ok: true, otherMeanings };
+        } catch (error) {
+            console.warn("[GlossX] Other meanings lookup failed:", error);
+            return { ok: false, error: error?.message || "AI 请求失败" };
+        }
+    }
+
     async function translateSnippetBody(payload) {
         const text = String(payload?.text || "").trim();
         const context = payload?.context || {};
@@ -723,6 +762,7 @@
     global.GlossX.AIClient = {
         translateParagraph,
         translateSnippet,
+        lookupOtherMeanings,
         resolveWord,
         lookupVocabWord,
         hasUserRequest,

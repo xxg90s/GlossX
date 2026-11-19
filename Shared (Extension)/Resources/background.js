@@ -1442,6 +1442,10 @@ function createInitialSnippetRecord(payload) {
     if (payload.translation) {
         record.translation = payload.translation;
     }
+    if (payload.otherMeanings?.length) {
+        record.otherMeanings = payload.otherMeanings;
+        record.updatedAt = Date.now();
+    }
     if (payload.type === "phrase") {
         record.easeFactor = 2.5;
         record.interval = 0;
@@ -1491,6 +1495,13 @@ async function saveSnippetItem(payload) {
         }
     }
 
+    const otherMeanings = collectSnippetOtherMeanings(
+        text,
+        translation,
+        context?.fullChinese,
+        payload.otherMeanings
+    );
+
     if (isNew) {
         items[id] = createInitialSnippetRecord({
             id,
@@ -1503,13 +1514,33 @@ async function saveSnippetItem(payload) {
                 pageTitle: context.pageTitle ? String(context.pageTitle) : undefined,
                 hostname
             },
-            translation: translation || undefined
+            translation: translation || undefined,
+            otherMeanings
         });
         await saveSnippetItems(items);
         await incrementStat("snippetNewToday");
+    } else if (otherMeanings.length && !storedSnippetOtherMeanings(items[id]).length) {
+        items[id] = {
+            ...items[id],
+            otherMeanings,
+            updatedAt: Date.now()
+        };
+        await saveSnippetItems(items);
     }
 
     return { ok: true, item: items[id], isNew };
+}
+
+function storedSnippetOtherMeanings(record) {
+    return Array.isArray(record?.otherMeanings)
+        ? record.otherMeanings.filter(Boolean)
+        : [];
+}
+
+function collectSnippetOtherMeanings(text, translation, fullChinese, raw) {
+    const utils = globalThis.GlossX?.SnippetUtils;
+    if (!utils?.needsOtherMeanings?.(text) || !utils.filterOtherMeanings) return [];
+    return utils.filterOtherMeanings(raw, translation, fullChinese);
 }
 
 async function removeSnippetItem(payload) {
@@ -1539,6 +1570,69 @@ async function updateSnippetTranslation(payload) {
     items[id] = { ...record, translation };
     await saveSnippetItems(items);
     return { ok: true, item: items[id] };
+}
+
+async function updateSnippetOtherMeanings(payload) {
+    const id = String(payload?.id || "");
+    if (!id) return { ok: false, error: "参数无效" };
+
+    const items = await getSnippetItems();
+    const record = items[id];
+    if (!record) return { ok: false, error: "未找到该句子" };
+    if (storedSnippetOtherMeanings(record).length) {
+        return { ok: true, item: record };
+    }
+
+    const otherMeanings = collectSnippetOtherMeanings(
+        record.text,
+        record.translation,
+        record.context?.fullChinese,
+        payload?.otherMeanings
+    );
+    if (!otherMeanings.length) return { ok: true, item: record };
+
+    items[id] = {
+        ...record,
+        otherMeanings,
+        updatedAt: Date.now()
+    };
+    await saveSnippetItems(items);
+    return { ok: true, item: items[id] };
+}
+
+async function lookupOtherMeanings(payload) {
+    const text = String(payload?.text || "").trim();
+    const translation = String(payload?.translation || "").trim();
+    const fullChinese = String(payload?.context?.fullChinese || "");
+    const utils = globalThis.GlossX?.SnippetUtils;
+    if (!utils?.needsOtherMeanings?.(text)) {
+        return { ok: true, otherMeanings: [] };
+    }
+    if (!translation) return { ok: false, error: "snippet_no_page_gloss" };
+
+    const settings = await getSettings();
+    const apiKey = await getApiKeyForSettings(settings);
+    if (!apiKey) return { ok: false, error: "vocab_no_api_key" };
+
+    try {
+        const content = await callAi({
+            settings,
+            apiKey,
+            prompt: utils.buildOtherMeaningsPrompt(text, translation),
+            maxTokens: 160,
+            timeoutMs: 12000
+        });
+        const parsed = parseAiJson(content);
+        const raw = Array.isArray(parsed?.meanings)
+            ? parsed.meanings
+            : coerceAiDefinitionList(parsed);
+        const otherMeanings = utils.filterOtherMeanings(raw, translation, fullChinese);
+        if (!otherMeanings.length) return { ok: false, error: "snippet_other_meanings_empty" };
+        return { ok: true, otherMeanings };
+    } catch (error) {
+        console.warn("[GlossX] Other meanings lookup failed:", error);
+        return { ok: false, error: error?.message || "AI 请求失败" };
+    }
 }
 
 async function markSnippetFamiliar(payload) {
@@ -2325,6 +2419,16 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
             if (message.type === "updateSnippetTranslation") {
                 sendResponse(await updateSnippetTranslation(message.payload || {}));
+                return;
+            }
+
+            if (message.type === "lookupOtherMeanings") {
+                sendResponse(await lookupOtherMeanings(message.payload || {}));
+                return;
+            }
+
+            if (message.type === "updateSnippetOtherMeanings") {
+                sendResponse(await updateSnippetOtherMeanings(message.payload || {}));
                 return;
             }
 

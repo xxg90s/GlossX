@@ -25,6 +25,9 @@ assert.match(panelJs, /正在翻译/);
 assert.match(panelJs, /skipLookup/);
 assert.match(panelJs, /AIClient\.translateSnippet/);
 assert.match(panelJs, /type:\s*"translateSnippet"/);
+assert.match(panelJs, /其他释义/);
+assert.match(panelJs, /lookupOtherMeanings/);
+assert.match(panelJs, /正在查找其他释义/);
 
 assert.match(css, /\.glossx-snippet-save-panel\s*\{[\s\S]*position:\s*fixed/);
 assert.match(css, /\.glossx-snippet-save-panel\.visible/);

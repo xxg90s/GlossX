@@ -543,6 +543,13 @@
     color: #102a43;
 }
 
+.glossx-snippet-other-meanings {
+    margin-top: 6px;
+    font-size: 14px;
+    color: #334e68;
+    line-height: 1.5;
+}
+
 .glossx-snippet-save-translation-retry {
     color: #b45309;
     cursor: pointer;

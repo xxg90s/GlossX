@@ -39,6 +39,10 @@
         if (payload.translation) {
             record.translation = payload.translation;
         }
+        if (payload.otherMeanings?.length) {
+            record.otherMeanings = payload.otherMeanings;
+            record.updatedAt = Date.now();
+        }
         if (payload.type === "phrase") {
             record.easeFactor = 2.5;
             record.interval = 0;
@@ -98,6 +102,13 @@
             }
         }
 
+        const otherMeanings = collectOtherMeanings(
+            text,
+            translation,
+            context?.fullChinese,
+            payload.otherMeanings
+        );
+
         if (isNew) {
             items[id] = createInitialSnippetRecord({
                 id,
@@ -110,7 +121,8 @@
                     pageTitle: context.pageTitle ? String(context.pageTitle) : undefined,
                     hostname
                 },
-                translation: translation || undefined
+                translation: translation || undefined,
+                otherMeanings
             });
             await saveSnippetItems(items);
 
@@ -148,9 +160,28 @@
             } catch {
                 // Stats are best-effort; snippet item is already persisted.
             }
+        } else if (otherMeanings.length && !storedOtherMeanings(items[id]).length) {
+            items[id] = {
+                ...items[id],
+                otherMeanings,
+                updatedAt: Date.now()
+            };
+            await saveSnippetItems(items);
         }
 
         return { ok: true, item: items[id], isNew };
+    }
+
+    function storedOtherMeanings(record) {
+        return Array.isArray(record?.otherMeanings)
+            ? record.otherMeanings.filter(Boolean)
+            : [];
+    }
+
+    function collectOtherMeanings(text, translation, fullChinese, raw) {
+        const utils = global.GlossX?.SnippetUtils;
+        if (!utils?.needsOtherMeanings?.(text) || !utils.filterOtherMeanings) return [];
+        return utils.filterOtherMeanings(raw, translation, fullChinese);
     }
 
     async function removeItem(id) {
@@ -178,6 +209,34 @@
             return { ok: true, item: record };
         }
         items[snippetId] = { ...record, translation: text };
+        await saveSnippetItems(items);
+        return { ok: true, item: items[snippetId] };
+    }
+
+    async function updateOtherMeanings(id, meanings) {
+        const snippetId = String(id || "");
+        if (!snippetId) return { ok: false, error: "参数无效" };
+
+        const items = await getSnippetItems();
+        const record = items[snippetId];
+        if (!record) return { ok: false, error: "未找到该句子" };
+        if (storedOtherMeanings(record).length) {
+            return { ok: true, item: record };
+        }
+
+        const otherMeanings = collectOtherMeanings(
+            record.text,
+            record.translation,
+            record.context?.fullChinese,
+            meanings
+        );
+        if (!otherMeanings.length) return { ok: true, item: record };
+
+        items[snippetId] = {
+            ...record,
+            otherMeanings,
+            updatedAt: Date.now()
+        };
         await saveSnippetItems(items);
         return { ok: true, item: items[snippetId] };
     }
@@ -281,6 +340,7 @@
         saveItem,
         removeItem,
         updateTranslation,
+        updateOtherMeanings,
         markFamiliar,
         gradeItem
     };

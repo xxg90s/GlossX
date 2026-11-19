@@ -1,5 +1,6 @@
 (function (global) {
-    const PANEL_VERSION = "2";
+    const PANEL_VERSION = "3";
+    const OTHER_MEANINGS_TIMEOUT_MS = 12000;
     const TRANSLATE_TIMEOUT_MS = 24000;
     const TRANSLATE_LOADING_TEXT = "正在翻译…";
     const TRANSLATE_RETRY_TEXT = "翻译超时，点击重试";
@@ -8,6 +9,8 @@
     let onSave = null;
     let onRemove = null;
     let onUpdateTranslation = null;
+    let onUpdateOtherMeanings = null;
+    let pendingOther = null;
     let lookupToken = 0;
     let isTranslating = false;
     let listenersBound = false;
@@ -57,6 +60,8 @@
             '<div class="glossx-snippet-type-badge"></div>',
             '<div class="glossx-snippet-save-context-label">释义</div>',
             '<div class="glossx-snippet-save-translation"></div>',
+            '<div class="glossx-snippet-save-context-label" data-role="other-label" hidden>其他释义</div>',
+            '<div class="glossx-snippet-other-meanings" hidden></div>',
             '<div class="glossx-snippet-save-context-label">原句</div>',
             '<div class="glossx-snippet-save-context"></div>',
             '<div class="glossx-snippet-save-source"></div>',
@@ -93,10 +98,15 @@
                     const inflight = !hasTranslation && pendingTranslation?.text === text
                         ? pendingTranslation.promise
                         : null;
+                    const otherMeanings = readOtherMeanings();
+                    const otherInflight = !otherMeanings.length && pendingOther?.text === text
+                        ? pendingOther.promise
+                        : null;
                     const saveResult = await onSave({
                         text,
                         context: JSON.parse(panel.dataset.context || "{}"),
                         translation: hasTranslation ? translation : undefined,
+                        otherMeanings: otherMeanings.length ? otherMeanings : undefined,
                         type: panel.dataset.snippetType || "phrase",
                         preference: panel.dataset.pronunciation || "us",
                         skipLookup: hasTranslation || !!inflight
@@ -107,6 +117,9 @@
                         panel.dataset.snippetId = saveResult.item.id;
                         if (inflight && !saveResult.item.translation) {
                             backfillTranslation(saveResult.item.id, inflight);
+                        }
+                        if (otherInflight && !readStoredOtherMeanings(saveResult.item).length) {
+                            backfillOtherMeanings(saveResult.item.id, otherInflight);
                         }
                     }
                     if (saveResult.item?.translation) {
@@ -256,6 +269,7 @@
                 if (token !== lookupToken) return translation;
                 if (translation) {
                     renderTranslation(translation, true);
+                    startOtherMeanings(translation, token);
                 } else {
                     const errorText = String(result?.error || "AI 翻译失败").trim();
                     renderTranslation(errorText, false, true);
@@ -267,6 +281,7 @@
                 if (token !== lookupToken) return "";
                 const timedOut = error?.message === "snippet_translate_timeout";
                 renderTranslation(timedOut ? TRANSLATE_RETRY_TEXT : "暂无释义", false, timedOut);
+                hideOtherMeanings();
                 return "";
             })
             .finally(() => {
@@ -292,6 +307,111 @@
         });
     }
 
+    function readOtherMeanings() {
+        try {
+            const parsed = JSON.parse(panel?.dataset.otherMeanings || "[]");
+            return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+        } catch {
+            return [];
+        }
+    }
+
+    function readStoredOtherMeanings(item) {
+        return Array.isArray(item?.otherMeanings) ? item.otherMeanings.filter(Boolean) : [];
+    }
+
+    function hideOtherMeanings() {
+        const label = panel?.querySelector("[data-role='other-label']");
+        const body = panel?.querySelector(".glossx-snippet-other-meanings");
+        if (label) label.hidden = true;
+        if (body) {
+            body.hidden = true;
+            body.textContent = "";
+        }
+        if (panel) panel.dataset.otherMeanings = "[]";
+    }
+
+    function renderOtherMeanings(meanings, loading) {
+        const label = panel?.querySelector("[data-role='other-label']");
+        const body = panel?.querySelector(".glossx-snippet-other-meanings");
+        if (!label || !body) return;
+        label.hidden = false;
+        body.hidden = false;
+        if (loading) {
+            body.textContent = "正在查找其他释义…";
+            panel.dataset.otherMeanings = "[]";
+        } else {
+            body.textContent = meanings.join("、");
+            panel.dataset.otherMeanings = JSON.stringify(meanings);
+        }
+        positionPanel(panel?._anchorRect);
+    }
+
+    function backfillOtherMeanings(snippetId, meaningsPromise) {
+        if (!snippetId || !onUpdateOtherMeanings) return;
+        Promise.resolve(meaningsPromise).then((meanings) => {
+            if (!Array.isArray(meanings) || !meanings.length) return;
+            return onUpdateOtherMeanings(snippetId, meanings);
+        }).catch((error) => {
+            console.warn("[GlossX] Other meanings backfill failed:", error);
+        });
+    }
+
+    function fetchOtherMeanings({ text, context, translation, token }) {
+        const payload = { text, translation, context };
+        const run = () => {
+            if (global.GlossX?.AIClient?.lookupOtherMeanings) {
+                return global.GlossX.AIClient.lookupOtherMeanings(payload);
+            }
+            return browser.runtime.sendMessage({
+                type: "lookupOtherMeanings",
+                payload
+            });
+        };
+        const promise = withTimeout(run(), OTHER_MEANINGS_TIMEOUT_MS)
+            .then((result) => {
+                const meanings = result?.ok && Array.isArray(result.otherMeanings)
+                    ? result.otherMeanings.filter(Boolean)
+                    : [];
+                if (token !== lookupToken) return meanings;
+                if (meanings.length) renderOtherMeanings(meanings, false);
+                else hideOtherMeanings();
+                return meanings;
+            })
+            .catch((error) => {
+                console.warn("[GlossX] Other meanings lookup failed:", error);
+                if (token === lookupToken) hideOtherMeanings();
+                return [];
+            });
+        pendingOther = { text, promise };
+        return promise;
+    }
+
+    function startOtherMeanings(translation, token) {
+        if (!panel || token !== lookupToken) return;
+        const text = panel.dataset.currentText || "";
+        const utils = global.GlossX?.SnippetUtils;
+        if (!utils?.needsOtherMeanings?.(text)) {
+            hideOtherMeanings();
+            return;
+        }
+        if (readOtherMeanings().length) return;
+        if (!isRealTranslation(translation)) {
+            hideOtherMeanings();
+            return;
+        }
+        renderOtherMeanings([], true);
+        const promise = fetchOtherMeanings({
+            text,
+            context: JSON.parse(panel.dataset.context || "{}"),
+            translation,
+            token
+        });
+        if (panel.dataset.saved === "1") {
+            backfillOtherMeanings(panel.dataset.snippetId, promise);
+        }
+    }
+
     function retryTranslation() {
         if (!lastRequest || isTranslating) return;
         lookupToken += 1;
@@ -307,6 +427,7 @@
             onSave = handlers?.onSave || null;
             onRemove = handlers?.onRemove || null;
             onUpdateTranslation = handlers?.onUpdateTranslation || null;
+            onUpdateOtherMeanings = handlers?.onUpdateOtherMeanings || null;
             bindGlobalListeners();
             ensurePanel();
         },
@@ -338,10 +459,15 @@
                 ? utils.resolveTranslationFromContext(text, context, snippetType)
                 : null;
             const needsTranslation = !savedTranslation && !contextTranslation;
+            const pageTranslation = savedTranslation || contextTranslation || "";
+            const savedMeanings = Array.isArray(options?.otherMeanings)
+                ? options.otherMeanings.filter(Boolean)
+                : [];
 
             panel.dataset.currentText = text;
             panel.dataset.context = JSON.stringify(context || {});
             panel.dataset.translation = savedTranslation || "";
+            panel.dataset.otherMeanings = JSON.stringify(savedMeanings);
             panel.dataset.snippetId = snippetId || "";
             panel.dataset.pronunciation = pronunciation || "us";
             panel.dataset.snippetType = snippetType;
@@ -386,6 +512,14 @@
                 if (saved && !savedTranslation) {
                     backfillTranslation(snippetId, contextTranslation);
                 }
+            }
+
+            if (savedMeanings.length) {
+                renderOtherMeanings(savedMeanings, false);
+            } else if (!needsTranslation) {
+                startOtherMeanings(pageTranslation, token);
+            } else {
+                hideOtherMeanings();
             }
         },
 

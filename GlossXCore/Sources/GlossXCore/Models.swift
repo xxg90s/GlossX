@@ -116,6 +116,8 @@ public struct ReviewSourceItem: Equatable, Identifiable {
     public var extraChinese: String
     public var contextEnglish: String
     public var contextChinese: String
+    /// Other common Chinese glosses, kept separate from the page-context answer.
+    public var otherMeanings: [String]
 
     public init(
         id: String,
@@ -137,13 +139,15 @@ public struct ReviewSourceItem: Equatable, Identifiable {
         extraEnglish: String = "",
         extraChinese: String = "",
         contextEnglish: String = "",
-        contextChinese: String = ""
+        contextChinese: String = "",
+        otherMeanings: [String] = []
     ) {
         self.sourceURL = sourceURL
         self.extraEnglish = extraEnglish
         self.extraChinese = extraChinese
         self.contextEnglish = contextEnglish
         self.contextChinese = contextChinese
+        self.otherMeanings = otherMeanings
         self.id = id
         self.kind = kind
         self.target = target
@@ -191,6 +195,7 @@ public struct ReviewCard: Equatable, Identifiable {
     public var repetitions: Int
     public var options: [String]
     public var answer: String
+    public var otherMeanings: [String]
 
     public init(
         id: String,
@@ -206,7 +211,8 @@ public struct ReviewCard: Equatable, Identifiable {
         hostname: String,
         repetitions: Int = 0,
         options: [String] = [],
-        answer: String = ""
+        answer: String = "",
+        otherMeanings: [String] = []
     ) {
         self.id = id
         self.kind = kind
@@ -222,6 +228,7 @@ public struct ReviewCard: Equatable, Identifiable {
         self.repetitions = repetitions
         self.options = options
         self.answer = answer
+        self.otherMeanings = otherMeanings
     }
 
     public var isNew: Bool { mode == .intro }
