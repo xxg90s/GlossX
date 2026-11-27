@@ -15,6 +15,7 @@
             <div class="popup-title">学习</div>
         </div>
         <div class="vocab-header-actions">
+            <button type="button" id="learning-add" class="vocab-back-btn" title="批量粘贴新增单词或短句">新增</button>
             <button type="button" id="learning-export" class="vocab-back-btn" title="导出当前列表为 Markdown">导出</button>
             <button type="button" id="vocab-open-options" class="vocab-icon-btn" title="设置">⚙</button>
         </div>
@@ -162,11 +163,29 @@
         </div>
     </section>
 
+    <div id="learning-add-overlay" class="vocab-learn-overlay hidden">
+        <div class="vocab-learn-card learning-add-card">
+            <div class="vocab-learn-top">
+                <button type="button" id="learning-add-close" class="vocab-learn-close" aria-label="关闭">×</button>
+                <div class="popup-title">批量新增</div>
+                <div class="learning-add-hint">每行一条。短句用「中文：English（备注）」；单词用「word（释义）」或「**word**（释义）」。</div>
+            </div>
+            <textarea id="learning-add-input" class="learning-add-input" rows="10" placeholder="- 今晚有聚餐：I've got a family dinner tonight.&#10;- 今晚得去聚餐：I've got to go to a family dinner tonight.（got to 后面要加动词）&#10;&#10;**umbrella**（伞）&#10;**sky**（天空）"></textarea>
+            <div id="learning-add-result" class="learning-add-result hidden"></div>
+            <div class="learning-add-actions">
+                <button type="button" id="learning-add-cancel" class="secondary-btn">取消</button>
+                <button type="button" id="learning-add-submit" class="primary-btn">加入学习库</button>
+            </div>
+        </div>
+    </div>
+
     <script src="browser-shim.js" charset="utf-8"></script>
     <script src="opencc-t2cn.js" charset="utf-8"></script>
     <script src="text-normalize.js" charset="utf-8"></script>
     <script src="snippet-utils.js" charset="utf-8"></script>
     <script src="snippet-storage.js" charset="utf-8"></script>
+    <script src="vocab-storage.js" charset="utf-8"></script>
+    <script src="batch-import.js" charset="utf-8"></script>
     <script src="vocabulary.js" charset="utf-8"></script>
     <script src="snippets.js" charset="utf-8"></script>
     <script src="learning.js" charset="utf-8"></script>

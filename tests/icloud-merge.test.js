@@ -139,6 +139,48 @@ assert.ok(S.SYNC_KEYS.includes("deletedItems"));
     assert.equal(emptyWinner.payload.settings.pronunciation, "us");
 }
 
+// After App/extension update, storage is empty and onboarding stamps default settings
+// with a fresh localMetaUpdatedAt. Cloud options must still win.
+{
+    const reinstall = S.mergePayloads({
+        local: {
+            settings: {
+                globalEnabled: false,
+                whitelistMode: true,
+                whitelist: [],
+                onboardingComplete: true,
+                replaceDensity: "medium",
+                pronunciation: "us"
+            }
+        },
+        localMetaUpdatedAt: S.resolveLocalMetaUpdatedAt(
+            { settings: { onboardingComplete: true } },
+            9_000
+        ),
+        cloud: snap({
+            settings: {
+                globalEnabled: true,
+                whitelistMode: true,
+                whitelist: ["news.ycombinator.com"],
+                onboardingComplete: true,
+                replaceDensity: "high",
+                pronunciation: "uk",
+                aiEnabled: true,
+                aiProvider: "openai"
+            },
+            vocabItems: { hello: { id: "hello", word: "hello", addedAt: 1 } }
+        }, 1_000, 800),
+        preferLocalContent: true,
+        now: 10_000
+    });
+    assert.equal(reinstall.payload.settings.globalEnabled, true);
+    assert.deepEqual(reinstall.payload.settings.whitelist, ["news.ycombinator.com"]);
+    assert.equal(reinstall.payload.settings.replaceDensity, "high");
+    assert.equal(reinstall.payload.settings.pronunciation, "uk");
+    assert.equal(reinstall.payload.settings.aiEnabled, true);
+    assert.equal(reinstall.payload.settings.aiProvider, "openai");
+}
+
 // Stats: newer date wins; same date takes max counters.
 {
     assert.equal(S.mergeStats({ date: "2026-11-04", vocabReviewedToday: 2 }, { date: "2026-11-03", vocabReviewedToday: 9 }).date, "2026-11-04");

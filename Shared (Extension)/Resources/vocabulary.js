@@ -195,6 +195,12 @@ document.addEventListener("DOMContentLoaded", () => {
         return `<div class="vocab-learn-lemma">原形：${escapeHtml(item.lemma)}</div>`;
     }
 
+    function noteLine(item) {
+        const note = String(item?.note || "").trim();
+        if (!note) return "";
+        return `<div class="learning-item-note">备注：${escapeHtml(note)}</div>`;
+    }
+
     async function renderLearnStep() {
         const item = learnQueue[learnIndex];
         if (!item) {
@@ -230,6 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="vocab-learn-word">${escapeHtml(item.word)}</div>
                 ${lemmaLine(item)}
                 <div class="vocab-learn-def">${escapeHtml(defs)}</div>
+                ${noteLine(item)}
             `;
             return;
         }

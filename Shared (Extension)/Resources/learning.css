@@ -276,3 +276,59 @@
     padding: 8px 14px;
     font-size: 13px;
 }
+
+.learning-add-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.learning-add-hint {
+    margin-top: 8px;
+    color: var(--fw-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.learning-add-input {
+    width: 100%;
+    min-height: 180px;
+    resize: vertical;
+    border: 1px solid var(--fw-border);
+    border-radius: 12px;
+    padding: 12px;
+    font: inherit;
+    line-height: 1.5;
+    color: var(--fw-text);
+    background: var(--fw-bg);
+}
+
+.learning-add-input:focus {
+    outline: 2px solid rgba(27, 67, 50, 0.25);
+    outline-offset: 1px;
+}
+
+.learning-add-result {
+    font-size: 13px;
+    color: var(--fw-accent);
+    background: var(--fw-accent-soft);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.learning-add-result.hidden {
+    display: none;
+}
+
+.learning-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.learning-item-note {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--fw-muted);
+    line-height: 1.45;
+}

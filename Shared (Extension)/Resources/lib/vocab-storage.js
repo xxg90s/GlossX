@@ -38,7 +38,7 @@
     }
 
     function createInitialVocabRecord(payload) {
-        return {
+        const record = {
             id: payload.id,
             word: sanitizeText(payload.word),
             lemma: sanitizeText(payload.lemma || ""),
@@ -56,6 +56,9 @@
             repetitions: 0,
             nextReviewAt: Date.now()
         };
+        const note = sanitizeText(payload.note || "");
+        if (note) record.note = note;
+        return record;
     }
 
     async function saveItem(payload) {
@@ -77,7 +80,7 @@
         let phonetic = sanitizeText(payload.phonetic || items[id]?.phonetic || "");
         let pos = sanitizeText(payload.pos || items[id]?.pos || "");
 
-        if (!definitions.length && global.GlossX?.AIClient?.lookupVocabWord) {
+        if (!payload?.skipLookup && !definitions.length && global.GlossX?.AIClient?.lookupVocabWord) {
             const lookedUp = await global.GlossX.AIClient.lookupVocabWord({
                 word,
                 preference: payload?.preference === "uk" ? "uk" : "us"
@@ -95,6 +98,10 @@
             lemma = "";
         }
 
+        const note = sanitizeText(
+            payload.note != null ? payload.note : (items[id]?.note || "")
+        );
+
         const base = items[id] || createInitialVocabRecord({
             id,
             word,
@@ -102,7 +109,8 @@
             phonetic,
             pos,
             definitions,
-            usageExample
+            usageExample,
+            note
         });
 
         const item = {
@@ -117,6 +125,8 @@
             exampleVersion: VOCAB_EXAMPLE_VERSION,
             status: base.status === "mastered" ? "learning" : (base.status || "new")
         };
+        if (note) item.note = note;
+        else delete item.note;
         if (String(base.source || "").startsWith("starter:")) {
             item.source = "safari";
         }

@@ -36,7 +36,12 @@ command -v xcodebuild >/dev/null || {
 
 mkdir -p "$DIST"
 rm -rf "$ARCHIVE_PATH" "$STAGING"
-rm -f "$DIST"/GlossX-*.dmg "$DIST"/GlossX.dmg
+# 不用 shell glob：zsh 在无匹配时会 nomatch 直接失败，配合 set -e 会把终端整窗闪退。
+find "$DIST" -maxdepth 1 \( -name 'GlossX-*.dmg' -o -name 'GlossX.dmg' \) -delete 2>/dev/null || true
+# 若上次打开的安装盘仍挂载，先卸掉，避免覆盖/删除时失败。
+if [[ -d "/Volumes/${VOLUME_NAME}" ]]; then
+  hdiutil detach "/Volumes/${VOLUME_NAME}" -force >/dev/null 2>&1 || true
+fi
 
 echo "==> Archiving ${SCHEME} (Release)..."
 xcodebuild \
@@ -53,7 +58,7 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo "1.1")"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || echo "1.2")"
 OUTPUT_DMG="$DIST/GlossX-${VERSION}.dmg"
 
 echo "==> Staging DMG contents..."

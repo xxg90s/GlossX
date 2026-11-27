@@ -98,6 +98,12 @@ document.addEventListener("DOMContentLoaded", () => {
         `;
     }
 
+    function noteHtml(item) {
+        const note = String(item?.note || "").trim();
+        if (!note) return "";
+        return `<div class="learning-item-note">备注：${escapeHtml(note)}</div>`;
+    }
+
     function truncateText(text, max = 80) {
         const value = String(text || "");
         if (value.length <= max) return value;
@@ -209,6 +215,7 @@ document.addEventListener("DOMContentLoaded", () => {
             learnBody.innerHTML = `
                 <div class="vocab-learn-word">${escapeHtml(item.text)}</div>
                 <div class="vocab-learn-def">${escapeHtml(translation)}</div>
+                ${noteHtml(item)}
                 ${otherMeaningsHtml(item)}
             `;
             return;
@@ -316,6 +323,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="snippets-detail">
                 <div class="snippets-detail-section-label">释义</div>
                 <div class="snippets-detail-cn">${escapeHtml(translation)}</div>
+                ${noteHtml(item)}
                 ${otherMeaningsHtml(item)}
                 <div class="snippets-detail-section-label">原句对照</div>
                 <div class="snippets-detail-en">${escapeHtml(item.context?.fullEnglish || "—")}</div>

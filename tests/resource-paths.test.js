@@ -76,7 +76,9 @@ const learningResourcePaths = {
     "snippets.js": "snippets.js",
     "vocabulary.js": "vocabulary.js",
     "snippet-utils.js": "lib/snippet-utils.js",
-    "snippet-storage.js": "lib/snippet-storage.js"
+    "snippet-storage.js": "lib/snippet-storage.js",
+    "vocab-storage.js": "lib/vocab-storage.js",
+    "batch-import.js": "lib/batch-import.js"
 };
 for (const [reference, diskPath] of Object.entries(learningResourcePaths)) {
     assert.match(

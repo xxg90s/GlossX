@@ -39,6 +39,10 @@
         if (payload.translation) {
             record.translation = payload.translation;
         }
+        const note = normalizeText(payload.note || "");
+        if (note) {
+            record.note = note;
+        }
         if (payload.otherMeanings?.length) {
             record.otherMeanings = payload.otherMeanings;
             record.updatedAt = Date.now();
@@ -67,7 +71,10 @@
         }
 
         const id = utils.buildSnippetId(text, hostname);
-        const type = utils.detectType(text, context.fullEnglish);
+        const allowedTypes = new Set(["phrase", "sentence", "excerpt"]);
+        const type = allowedTypes.has(payload?.type)
+            ? payload.type
+            : utils.detectType(text, context.fullEnglish);
 
         const items = await getSnippetItems();
         if (!items[id] && Object.keys(items).length >= MAX_SNIPPET_ITEMS) {
@@ -122,6 +129,7 @@
                     hostname
                 },
                 translation: translation || undefined,
+                note: payload.note,
                 otherMeanings
             });
             await saveSnippetItems(items);

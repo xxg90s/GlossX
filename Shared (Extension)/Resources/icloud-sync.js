@@ -12,6 +12,32 @@
     ];
     const META_KEYS = ["settings", "aiKeys", "aiProviderProfiles", "wordRecords"];
     const ITEM_KEYS = { vocabItems: "vocab", snippetItems: "snippet" };
+    // Keep in sync with background/storage defaults. Used only to detect real option changes.
+    const DEFAULT_SETTINGS = {
+        globalEnabled: false,
+        whitelistMode: true,
+        whitelist: [],
+        pageDisabledHosts: {},
+        wordReplaceEnabled: true,
+        replaceDensity: "medium",
+        displayMode: "english_only",
+        paragraphModeEnabled: false,
+        paragraphRatio: "low",
+        paragraphDisplayMode: "en_then_cn",
+        pronunciation: "us",
+        hoverAutoPlay: false,
+        activeLexicons: ["cet4"],
+        highlightColor: "",
+        showPageAssist: true,
+        onboardingComplete: false,
+        aiEnabled: false,
+        aiProvider: "deepseek",
+        aiModel: "",
+        aiCustomBaseUrl: "",
+        aiCustomModel: "",
+        learningOpenMode: "tab"
+    };
+    const SETTINGS_INSTALL_KEYS = new Set(["onboardingComplete"]);
     const REVIEW_FIELDS = [
         "status", "easeFactor", "interval", "repetitions",
         "nextReviewAt", "reviewedAt", "learnedAt", "familiarAt", "skippedAt"
@@ -44,6 +70,20 @@
         return isPlainObject(value) && Object.keys(value).length > 0;
     }
 
+    function valuesEqual(a, b) {
+        return stableStringify(a) === stableStringify(b);
+    }
+
+    function settingsHaveUserChanges(settings) {
+        if (!isPlainObject(settings)) return false;
+        for (const [key, value] of Object.entries(settings)) {
+            if (SETTINGS_INSTALL_KEYS.has(key)) continue;
+            if (!(key in DEFAULT_SETTINGS)) return true;
+            if (!valuesEqual(value, DEFAULT_SETTINGS[key])) return true;
+        }
+        return false;
+    }
+
     function hasUserData(payload) {
         const data = payload || {};
         if (objectHasKeys(data.vocabItems)) return true;
@@ -53,7 +93,18 @@
         if (Array.isArray(data.aiProviderProfiles) && data.aiProviderProfiles.length > 0) {
             return true;
         }
+        // Customized options alone still count, so settings-only users can sync/restore.
+        if (settingsHaveUserChanges(data.settings)) return true;
         return false;
+    }
+
+    /**
+     * Onboarding / fresh install may stamp localMetaUpdatedAt on default settings.
+     * That stamp must not beat cloud meta, or options vanish after App updates.
+     */
+    function resolveLocalMetaUpdatedAt(payload, localMetaUpdatedAt) {
+        if (!hasUserData(payload)) return 0;
+        return num(localMetaUpdatedAt);
     }
 
     function decideSyncAction(input) {
@@ -511,6 +562,7 @@
         SYNC_KEYS,
         META_KEYS,
         hasUserData,
+        resolveLocalMetaUpdatedAt,
         decideSyncAction,
         buildSnapshot,
         applySnapshot,

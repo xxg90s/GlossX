@@ -38,13 +38,37 @@ assert.equal(
 );
 
 assert.equal(S.hasUserData({}), false);
-assert.equal(S.hasUserData({ settings: { aiEnabled: true } }), false);
+assert.equal(S.hasUserData({ settings: { onboardingComplete: true } }), false);
+assert.equal(S.hasUserData({
+    settings: {
+        globalEnabled: false,
+        whitelistMode: true,
+        onboardingComplete: true
+    }
+}), false);
+assert.equal(S.hasUserData({ settings: { aiEnabled: true } }), true);
+assert.equal(S.hasUserData({ settings: { whitelist: ["example.com"] } }), true);
 assert.equal(S.hasUserData({ vocabItems: { hello: { word: "hello" } } }), true);
 assert.equal(S.hasUserData({ snippetItems: { a: {} } }), true);
 assert.equal(S.hasUserData({ aiKeys: { deepseek: "sk" } }), true);
 assert.equal(S.hasUserData({ wordRecords: { w1: {} } }), true);
 assert.equal(S.hasUserData({ aiProviderProfiles: [{ id: "p1" }] }), true);
 assert.equal(S.hasUserData({ aiProviderProfiles: [] }), false);
+
+// Reinstall: onboarding may stamp a fresh localMetaUpdatedAt on default settings.
+// That stamp must not beat cloud meta during merge.
+assert.equal(
+    S.resolveLocalMetaUpdatedAt({ settings: { onboardingComplete: true } }, 999_999),
+    0
+);
+assert.equal(
+    S.resolveLocalMetaUpdatedAt({ settings: { whitelist: ["a.com"] } }, 42),
+    42
+);
+assert.equal(
+    S.resolveLocalMetaUpdatedAt({ vocabItems: { a: { word: "a" } } }, 77),
+    77
+);
 
 assert.equal(
     S.decideSyncAction({

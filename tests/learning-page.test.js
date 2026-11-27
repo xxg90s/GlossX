@@ -12,9 +12,15 @@ const html = fs.readFileSync(
     }
 });
 
-["snippets-list", "snippets-empty", "snippets-stat-new", "snippets-tabs", "learning-export"].forEach((id) => {
+["snippets-list", "snippets-empty", "snippets-stat-new", "snippets-tabs", "learning-export", "learning-add", "learning-add-overlay", "learning-add-input"].forEach((id) => {
     if (!html.includes(id)) {
         throw new Error(`learning.html missing snippets element: ${id}`);
+    }
+});
+
+["vocab-storage.js", "batch-import.js"].forEach((file) => {
+    if (!html.includes(file)) {
+        throw new Error(`learning.html missing script: ${file}`);
     }
 });
 
@@ -31,6 +37,9 @@ if (!learningJs.includes("export.html")) {
 }
 if (!learningJs.includes("learning-export")) {
     throw new Error("learning.js must wire the export button");
+}
+if (!learningJs.includes("BatchImport") || !learningJs.includes("learning-add")) {
+    throw new Error("learning.js must wire batch add via BatchImport");
 }
 
 console.log("learning-page smoke test passed");

@@ -2019,13 +2019,17 @@ async function runIcloudSync({
         const payload = await readLocalPayload();
         const meta = await getIcloudMeta();
         if (!stillCurrent()) return;
+        const localHasUserData = Sync.hasUserData(payload);
         const action = Sync.decideSyncAction({
             localUpdatedAt: meta.localUpdatedAt,
-            hasUserData: Sync.hasUserData(payload),
+            hasUserData: localHasUserData,
             cloudExists: !!cloud.cloudExists,
             cloudUpdatedAt: cloud.snapshot?.updatedAt,
             cloudDownloading: cloud.status === "downloading"
         });
+        const localMetaUpdatedAt = Sync.resolveLocalMetaUpdatedAt
+            ? Sync.resolveLocalMetaUpdatedAt(payload, meta.localMetaUpdatedAt ?? meta.localUpdatedAt)
+            : (localHasUserData ? (meta.localMetaUpdatedAt ?? meta.localUpdatedAt) : 0);
 
         if (action === "retry") {
             if (!retryLeft.length) {
@@ -2077,7 +2081,7 @@ async function runIcloudSync({
             }
             const merged = Sync.mergePayloads({
                 local: payload,
-                localMetaUpdatedAt: meta.localMetaUpdatedAt ?? meta.localUpdatedAt,
+                localMetaUpdatedAt,
                 cloud: cloud.snapshot,
                 preferLocalContent: true,
                 now: Date.now()
@@ -2278,16 +2282,13 @@ async function broadcastRefresh(tabId) {
 }
 
 browser.runtime.onInstalled.addListener(async () => {
+    // Pull from iCloud first. Writing default settings before sync stamps
+    // localMetaUpdatedAt and can overwrite restored options after App updates.
+    await runIcloudSync();
     const settings = await getSettings();
     if (!settings.onboardingComplete) {
-        await saveSettings({
-            ...settings,
-            globalEnabled: false,
-            whitelistMode: true,
-            onboardingComplete: true
-        });
+        await updateSettings({ onboardingComplete: true });
     }
-    runIcloudSync();
 });
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
